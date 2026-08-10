@@ -26,7 +26,7 @@
   .mincho { font-family: 'Zen Old Mincho', serif; }
   .wrap { max-width: 28rem; margin: 0 auto; padding: 0 1.5rem; }
   button { font-family: inherit; }
-  button, .tok-tap, .kana-tile, .kana-word, .quiz-letter {
+  button, .tok-tap, .kana-tile, .kana-word, .quiz-letter, .kana-tap {
     -webkit-tap-highlight-color: transparent;
     -webkit-user-select: none;
     user-select: none;
@@ -138,6 +138,30 @@
   .book-art { margin-top: 1.5rem; }
   .book-art svg { display: block; width: 100%; height: auto; border: 1px solid #D8CDB0; border-radius: 10px; }
 
+  /* ---------- 46자 한눈에 보기 표 ---------- */
+  .chart { margin-top: 1rem; }
+  .chart-row { display: grid; grid-template-columns: 18px repeat(5, 1fr); gap: 5px; margin-bottom: 5px; }
+  .chart-label { font-size: 0.65rem; color: #b0a78f; display: flex; align-items: center; justify-content: center; }
+  .chart-cell {
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    padding: 7px 0; background: #FAF5E8; border: 1px solid #D8CDB0; border-radius: 5px; cursor: pointer;
+  }
+  .chart-cell .k { font-size: 22px; line-height: 1.15; color: #22201B; }
+  .chart-cell .r { font-size: 10px; color: #8a8374; margin-top: 1px; }
+  .chart-cell.active { border-color: #B23A2E; }
+
+  /* ---------- 닮은 글자 구별하기 ---------- */
+  .cmp-group { padding: 1rem 0; border-bottom: 1px solid #E4DAC0; }
+  .cmp-letters { display: flex; gap: 0.5rem; }
+  .cmp-letter {
+    width: 62px; padding: 8px 0; text-align: center;
+    background: #FAF5E8; border: 1px solid #D8CDB0; border-radius: 6px; cursor: pointer;
+  }
+  .cmp-letter .k { display: block; font-size: 34px; line-height: 1.15; color: #22201B; }
+  .cmp-letter .r { font-size: 11px; color: #8a8374; }
+  .cmp-letter.active { border-color: #B23A2E; }
+  .cmp-hint { font-size: 0.8rem; line-height: 1.6; color: #57503f; margin: 0.6rem 0 0; }
+
   /* ---------- 글자 찾기 놀이 ---------- */
   .quiz-letter {
     margin-top: 2rem; padding: 1.5rem 0;
@@ -201,7 +225,7 @@
 
 <script>
 // 앱 버전 — 배포할 때마다 숫자를 1 올린다 (홈 화면 앱의 업데이트 감지에 사용)
-const APP_VERSION = "11";
+const APP_VERSION = "12";
 
 // ===========================================================================
 // 콘텐츠 층 — 창작 원본 지문 (레벨1: 히라가나만 / 레벨2: 기초 한자 + 후리가나)
@@ -558,6 +582,9 @@ const KANA_BOOK = {
   subtitle: "히라가나 글자책",
   color: "#8B5E34",
   pages: [
+    { id: "chart", name: "한눈에 보기 — 46자 전체", type: "chart",
+      note: "가로줄은 아·이·우·에·오 순서예요. 아무 글자나 탭하면 소리가 나요. 줄을 배우다가 헷갈릴 때마다 여기로 돌아와 비교해보세요.",
+      kana: [], words: [] },
     { id: "a", name: "あ행",
       kana: [["あ", "아"], ["い", "이"], ["う", "우"], ["え", "에"], ["お", "오"]],
       words: [["あい", "사랑"], ["いえ", "집"], ["うえ", "위"], ["あお", "파랑"], ["え", "그림"],
@@ -623,6 +650,9 @@ const KANA_BOOK = {
       words: [["かばん", "가방"], ["そば", "메밀국수"], ["えんぴつ", "연필"], ["さんぽ", "산책"], ["かんぱい", "건배"],
               ["ぶた", "돼지"], ["ばら", "장미"], ["ぼうし", "모자"], ["なべ", "냄비"], ["かべ", "벽"],
               ["ことば", "말 (언어)"], ["しんぶん", "신문"], ["せんぱい", "선배"], ["ばんごはん", "저녁밥"], ["たんぽぽ", "민들레"]] },
+    { id: "lookalike", name: "닮은 글자 구별하기", type: "compare",
+      note: "모양이 비슷해 헷갈리는 글자들을 나란히 놓았어요. 두 글자를 번갈아 탭해서 소리 차이를 들어보세요.",
+      kana: [], words: [] },
     { id: "mix", name: "섞어 읽기 — 마지막 확인",
       note: "천천히 더듬더듬 읽어도 충분해요. 소리 내서(또는 속으로) 읽어보고, 읽을 수 있으면 아래를 체크하세요.",
       kana: [],
@@ -634,6 +664,70 @@ const KANA_BOOK = {
               ["わたしはかんこくじんです", "나는 한국인이에요 (は는 '와')"]] },
   ],
 };
+
+// ---------------------------------------------------------------------------
+// 46자 한눈에 보기 표 — 가로는 모음(아·이·우·에·오), 세로는 자음 줄
+// ---------------------------------------------------------------------------
+const KANA_CHART = [
+  { label: "", ks: ["あ", "い", "う", "え", "お"] },
+  { label: "k", ks: ["か", "き", "く", "け", "こ"] },
+  { label: "s", ks: ["さ", "し", "す", "せ", "そ"] },
+  { label: "t", ks: ["た", "ち", "つ", "て", "と"] },
+  { label: "n", ks: ["な", "に", "ぬ", "ね", "の"] },
+  { label: "h", ks: ["は", "ひ", "ふ", "へ", "ほ"] },
+  { label: "m", ks: ["ま", "み", "む", "め", "も"] },
+  { label: "y", ks: ["や", "", "ゆ", "", "よ"] },
+  { label: "r", ks: ["ら", "り", "る", "れ", "ろ"] },
+  { label: "w", ks: ["わ", "", "ん", "", "を"] },
+];
+
+const KANA_CHART_DAKU = [
+  { label: "g", ks: ["が", "ぎ", "ぐ", "げ", "ご"] },
+  { label: "z", ks: ["ざ", "じ", "ず", "ぜ", "ぞ"] },
+  { label: "d", ks: ["だ", "ぢ", "づ", "で", "ど"] },
+  { label: "b", ks: ["ば", "び", "ぶ", "べ", "ぼ"] },
+  { label: "p", ks: ["ぱ", "ぴ", "ぷ", "ぺ", "ぽ"] },
+];
+
+// ---------------------------------------------------------------------------
+// 닮은 글자 — 모양이 비슷해 헷갈리는 짝 (구별 힌트는 모양 설명만)
+// 글자 찾기 놀이에서 보기를 고를 때도 이 짝을 함께 넣어 진짜로 구별하게 한다
+// ---------------------------------------------------------------------------
+const KANA_LOOKALIKES = [
+  { ks: ["ぬ", "め"], hint: "ぬ는 끝에 동그란 고리가 남고, め는 고리 없이 끝나요." },
+  { ks: ["わ", "ね", "れ"], hint: "왼쪽 세로줄은 같고 오른쪽 아래가 달라요 — わ는 둥글게 감싸고, ね는 고리를 만들고, れ는 밖으로 뻗어요." },
+  { ks: ["る", "ろ"], hint: "る는 끝에 고리를 만들고, ろ는 고리 없이 끝나요." },
+  { ks: ["は", "ほ"], hint: "오른쪽 가로줄 개수 — は는 하나, ほ는 둘이에요." },
+  { ks: ["ま", "も"], hint: "ま는 가로줄이 둘, も는 하나예요." },
+  { ks: ["さ", "き"], hint: "가로줄 개수 — さ는 하나, き는 둘이에요." },
+  { ks: ["さ", "ち"], hint: "좌우가 뒤집힌 모양이에요 — さ는 왼쪽으로, ち는 오른쪽으로 굽어요." },
+  { ks: ["い", "り"], hint: "い는 두 획이 나란히 짧고, り는 오른쪽 획이 길게 내려가요." },
+  { ks: ["つ", "て"], hint: "つ는 옆으로 누운 곡선, て는 가로로 시작해 아래로 내려와요." },
+  { ks: ["こ", "に"], hint: "に는 왼쪽에 세로줄이 하나 더 붙어요." },
+  { ks: ["あ", "お"], hint: "あ는 가운데가 고리처럼 얽히고, お는 오른쪽 위에 점이 있어요." },
+  { ks: ["す", "む"], hint: "む는 오른쪽에 점이 있고, す는 점 없이 아래로 길게 빠져요." },
+  { ks: ["た", "な"], hint: "な는 오른쪽 아래에 작은 고리가 있어요." },
+  { ks: ["く", "へ"], hint: "く는 세로로 꺾이고, へ는 옆으로 누워 꺾여요." },
+];
+
+// 글자 → 짧은 발음 (예: "응 — 받침 소리" → "응")
+const KANA_READING = (function () {
+  const m = {};
+  KANA_BOOK.pages.forEach((p) => {
+    p.kana.forEach((pair) => { if (!m[pair[0]]) m[pair[0]] = shortReading(pair[1]); });
+  });
+  return m;
+})();
+
+function lookalikePartners(k) {
+  const out = [];
+  KANA_LOOKALIKES.forEach((g) => {
+    if (g.ks.indexOf(k) !== -1) {
+      g.ks.forEach((x) => { if (x !== k && out.indexOf(x) === -1) out.push(x); });
+    }
+  });
+  return out;
+}
 
 // ===========================================================================
 // 0단계 보조 — 글자 찾기 놀이
@@ -699,14 +793,20 @@ function shuffle(arr) {
   return arr;
 }
 
-// 보기 20개 — 정답 1개 + 다른 글자의 발음 19개 (같은 발음은 한 번만)
+// 보기 20개 — 정답 1개 + 다른 글자의 발음 19개 (같은 발음은 한 번만).
+// 닮은 글자(ぬ↔め 등)의 발음은 반드시 함께 넣어, 모양을 진짜로 구별하게 한다.
 function quizOptions(answer) {
+  const opts = [answer.r];
+  lookalikePartners(answer.k).forEach((k) => {
+    const r = KANA_READING[k];
+    if (r && opts.indexOf(r) === -1) opts.push(r);
+  });
   const others = [];
   allQuizLetters().forEach((x) => {
-    if (x.r !== answer.r && others.indexOf(x.r) === -1) others.push(x.r);
+    if (opts.indexOf(x.r) === -1 && others.indexOf(x.r) === -1) others.push(x.r);
   });
   shuffle(others);
-  return shuffle([answer.r].concat(others.slice(0, 19)));
+  return shuffle(opts.concat(others.slice(0, Math.max(0, 20 - opts.length))));
 }
 
 // 맞히면 레벨이 올라 덜 나오고, 틀리면 0으로 돌아가 자주 나온다
@@ -1089,9 +1189,119 @@ function renderKanaToc() {
   });
 }
 
+// 글자책 공통 — 아래 이전/다음 줄 이동
+function kanaNavHtml(pi) {
+  return '<div class="page-nav">' +
+    (pi > 0
+      ? '<button class="nav-btn" id="prevBtn" lang="ja">&larr; ' + esc(KANA_BOOK.pages[pi - 1].name) + '</button>'
+      : "<span></span>") +
+    (pi < KANA_BOOK.pages.length - 1
+      ? '<button class="nav-btn" id="nextBtn" lang="ja">' + esc(KANA_BOOK.pages[pi + 1].name) + ' &rarr;</button>'
+      : "<span></span>") +
+    '</div>';
+}
+
+function wireKanaNav(pi) {
+  document.getElementById("backBtn").addEventListener("click", () => history.back());
+  const prevBtn = document.getElementById("prevBtn");
+  if (prevBtn) prevBtn.addEventListener("click", () => navKanaPage(pi - 1));
+  const nextBtn = document.getElementById("nextBtn");
+  if (nextBtn) nextBtn.addEventListener("click", () => navKanaPage(pi + 1));
+}
+
+// 글자 하나를 탭하면 소리 + 발음 표시 (data-k에 글자를 담아둔 요소들)
+function wireKanaTaps() {
+  app.querySelectorAll(".kana-tap").forEach((el) => {
+    el.addEventListener("click", () => {
+      const k = el.dataset.k;
+      if (activeTokEl) activeTokEl.classList.remove("active");
+      el.classList.add("active");
+      activeTokEl = el;
+      document.getElementById("glossContent").innerHTML =
+        '<p><span class="gloss-word mincho" lang="ja">' + esc(k) + '</span> <span class="gloss-dim">—</span> ' +
+        esc(KANA_READING[k] || "") + "</p>";
+      speak(k, 0.8);
+    });
+  });
+}
+
+function chartRowsHtml(rows) {
+  return rows.map((row) =>
+    '<div class="chart-row">' +
+      '<span class="chart-label">' + esc(row.label) + "</span>" +
+      row.ks.map((k) => k
+        ? '<button class="chart-cell kana-tap" data-k="' + esc(k) + '">' +
+            '<span class="k mincho" lang="ja">' + esc(k) + "</span>" +
+            '<span class="r">' + esc(KANA_READING[k] || "") + "</span>" +
+          "</button>"
+        : '<span></span>').join("") +
+    "</div>"
+  ).join("");
+}
+
+// 46자 한눈에 보기
+function renderKanaChartPage(pi) {
+  const page = KANA_BOOK.pages[pi];
+
+  app.innerHTML =
+    '<div class="wrap reader-page">' +
+      '<button class="back-btn" id="backBtn">&larr; 목차로</button>' +
+      '<p class="reader-level" style="color:' + KANA_BOOK.color + '">0단계 · ' + esc(KANA_BOOK.subtitle) + '</p>' +
+      '<h2 class="reader-title">' + esc(page.name) + '</h2>' +
+      '<p class="kana-note">' + esc(page.note) + '</p>' +
+      '<div class="chart">' + chartRowsHtml(KANA_CHART) + '</div>' +
+      '<p class="kana-note">ん은 모음 없이 받침처럼 쓰는 글자예요. を는 단어에는 거의 안 쓰고 \'~을/를\' 자리에 써요.</p>' +
+      '<p class="kana-words-label">점 붙은 글자 — 소리가 탁해져요</p>' +
+      '<div class="chart">' + chartRowsHtml(KANA_CHART_DAKU) + '</div>' +
+      kanaNavHtml(pi) +
+    '</div>' +
+    '<div class="gloss-strip"><div class="wrap" id="glossContent">' +
+      '<p class="placeholder">글자를 탭하면 소리가 나요</p>' +
+    '</div></div>';
+
+  wireKanaNav(pi);
+  wireKanaTaps();
+}
+
+// 닮은 글자 구별하기
+function renderKanaComparePage(pi) {
+  const page = KANA_BOOK.pages[pi];
+
+  const groups = KANA_LOOKALIKES.map((g) =>
+    '<div class="cmp-group">' +
+      '<div class="cmp-letters">' +
+        g.ks.map((k) =>
+          '<button class="cmp-letter kana-tap" data-k="' + esc(k) + '">' +
+            '<span class="k mincho" lang="ja">' + esc(k) + "</span>" +
+            '<span class="r">' + esc(KANA_READING[k] || "") + "</span>" +
+          "</button>").join("") +
+      "</div>" +
+      '<p class="cmp-hint">' + esc(g.hint) + "</p>" +
+    "</div>"
+  ).join("");
+
+  app.innerHTML =
+    '<div class="wrap reader-page">' +
+      '<button class="back-btn" id="backBtn">&larr; 목차로</button>' +
+      '<p class="reader-level" style="color:' + KANA_BOOK.color + '">0단계 · ' + esc(KANA_BOOK.subtitle) + '</p>' +
+      '<h2 class="reader-title">' + esc(page.name) + '</h2>' +
+      '<p class="kana-note">' + esc(page.note) + '</p>' +
+      groups +
+      kanaNavHtml(pi) +
+    '</div>' +
+    '<div class="gloss-strip"><div class="wrap" id="glossContent">' +
+      '<p class="placeholder">글자를 탭하면 소리가 나요</p>' +
+    '</div></div>';
+
+  wireKanaNav(pi);
+  wireKanaTaps();
+}
+
 function renderKanaPage(pi) {
   const page = KANA_BOOK.pages[pi];
   activeTokEl = null;
+  if (page.type === "chart") return renderKanaChartPage(pi);
+  if (page.type === "compare") return renderKanaComparePage(pi);
   const isMix = page.id === "mix";
 
   const tiles = page.kana.map((pair, i) =>
@@ -1120,20 +1330,11 @@ function renderKanaPage(pi) {
         '<button class="finish-btn' + (seen ? " done" : "") + '" id="kanaCheckBtn">' + checkLabel + '</button>' +
       '</div>' +
       (isMix && seen ? '<p class="kana-note">준비 끝! 책장으로 돌아가서 초록색 그림책부터 읽으면 돼요.</p>' : "") +
-      '<div class="page-nav">' +
-        (pi > 0
-          ? '<button class="nav-btn" id="prevBtn" lang="ja">&larr; ' + esc(KANA_BOOK.pages[pi - 1].name) + '</button>'
-          : "<span></span>") +
-        (pi < KANA_BOOK.pages.length - 1
-          ? '<button class="nav-btn" id="nextBtn" lang="ja">' + esc(KANA_BOOK.pages[pi + 1].name) + ' &rarr;</button>'
-          : "<span></span>") +
-      '</div>' +
+      kanaNavHtml(pi) +
     '</div>' +
     '<div class="gloss-strip"><div class="wrap" id="glossContent">' +
       '<p class="placeholder">글자나 단어를 탭하면 소리가 나고 뜻이 보여요</p>' +
     '</div></div>';
-
-  document.getElementById("backBtn").addEventListener("click", () => history.back());
 
   function showInStrip(jp, hint) {
     document.getElementById("glossContent").innerHTML =
@@ -1167,10 +1368,7 @@ function renderKanaPage(pi) {
     saveProgress();
     renderKanaPage(pi);
   });
-  const prevBtn = document.getElementById("prevBtn");
-  if (prevBtn) prevBtn.addEventListener("click", () => navKanaPage(pi - 1));
-  const nextBtn = document.getElementById("nextBtn");
-  if (nextBtn) nextBtn.addEventListener("click", () => navKanaPage(pi + 1));
+  wireKanaNav(pi);
 }
 
 // ---------- 0단계 보조: 글자 찾기 놀이 ----------
